@@ -34,7 +34,7 @@
   <script>if (location.protocol !== "file:") document.head.appendChild(Object.assign(document.createElement("link"), { rel: "preload", as: "font", type: "font/woff2", crossOrigin: "", href: "assets/fonts/archivo.woff2" }));</script>
   <link rel="stylesheet" href="assets/fonts/fonts.css">
   <!-- ✏️ EDIT: styles.css나 script.js를 고치면 ?v= 숫자도 그날 날짜로 바꾼다 (방문자에게 예전 파일이 남지 않게) -->
-  <link rel="stylesheet" href="styles.css?v=20261230">
+  <link rel="stylesheet" href="styles.css?v=20261231">
   <!-- 스크립트가 켜진 환경에서만 등장 효과를 쓴다 (꺼져 있으면 모든 내용이 그대로 보인다) -->
   <script>document.documentElement.classList.add("js");</script>
 </head>
@@ -51,6 +51,7 @@
       <a href="#films">FILMS</a>
       <a href="#stills">STILLS</a>
       <a href="#about">ABOUT</a>
+      <a href="#contact">CONTACT</a>
     </nav>
     <button class="nav-menu-btn mono" id="menuBtn" type="button" aria-expanded="false" aria-controls="menuOverlay">MENU</button>
   </header>
@@ -62,6 +63,7 @@
       <a href="#films"><em class="mono">02</em>FILMS</a>
       <a href="#stills"><em class="mono">03</em>STILLS</a>
       <a href="#about"><em class="mono">04</em>ABOUT</a>
+      <a href="#contact"><em class="mono">05</em>CONTACT</a>
     </nav>
     <p class="menu-foot mono">KIM KIHYUN · SEOUL</p>
   </div>
@@ -528,7 +530,6 @@
         <p class="about-lead">스포츠가 가진 무게를 그대로 화면에 옮깁니다.</p>
         <p>독학으로 영상을 시작해 2024년 9월 Fadein&nbsp;Studio에 합류했고, 그때부터 세&nbsp;해 연속 미스터 올림피아 현장을 오가며 선수들의 다큐멘터리와 브랜드 캠페인을 만들었습니다. 지금은 스튜디오에서 독립해 제 이름으로 작업하고 있습니다.</p>
         <p>그동안 만든 다큐멘터리 4편은 유튜브에서 합쳐 35만&nbsp;회 넘게 재생됐고, 프리덤&nbsp;애슬레틱, 제로투히어로, 본투윈 같은 스포츠 브랜드와는 캠페인과 제품 필름을 함께 만들어 왔습니다. 처음 이야기를 나눈 제가 현장에서 직접 카메라를 잡고 편집과 컬러까지 마무리하기 때문에, 미팅에서 정한 방향이 완성본까지 그대로 이어집니다.</p>
-        <p>요즘은 제 유튜브 채널을 준비하면서, 카메라 앞에서 이야기를 들려줄 선수와 새로운 영상을 함께 시도해 볼 브랜드를 찾고 있습니다.</p>
       </div>
     </div>
 
@@ -561,16 +562,21 @@
   <!-- ───────── OUTRO ─────────
        배경 영상은 직접 만든 릴 assets/reel.mp4, 폰은 가운데만 자른 assets/reel_m.mp4
        ✏️ EDIT: 두 파일을 같은 이름으로 덮어쓰면 교체된다 -->
-  <section class="outro" id="contact" aria-label="마무리">
+  <section class="outro" id="contact" aria-label="연락처">
     <div class="outro-media" aria-hidden="true">
       <img src="assets/posters/reel.jpg" alt="" loading="lazy">
       <video id="outroVideo" data-src="assets/reel.mp4" data-src-m="assets/reel_m.mp4" muted loop playsinline preload="none" tabindex="-1"></video>
     </div>
     <div class="outro-inner">
       <h2 class="contact-title rv"><span>MAKE IT</span> <span>HEAVY<i class="red">.</i></span></h2>
+      <!-- ✏️ EDIT: 연락처. 주소를 바꿀 때는 아래 세 곳(href, 글자, data-mail)을 함께 바꾼다 -->
+      <div class="outro-mail rv">
+        <p>작업 문의</p>
+        <a href="mailto:rlarlgus221@gmail.com">rlarlgus221@gmail.com</a>
+      </div>
       <div class="outro-actions rv">
-        <button class="btn btn--solid" type="button" data-video="https://youtu.be/zJPgb82W4Us" data-title="ALLRIGHT, 박재훈" data-credit="촬영(올림피아 단독, 올라잇짐 공동) · 스토리 · 편집 · 후반 작업"><svg viewBox="0 0 12 14" width="11" height="13" aria-hidden="true"><path d="M0 0v14l12-7z" fill="currentColor"/></svg>ALLRIGHT 보기 <span class="mono">51:20</span></button>
-        <button class="btn" type="button" data-video="assets/films/zeroto.mp4" data-title="ZERO TO HERO 2025 CAMPAIGN" data-credit="연출 · 촬영(2인 팀) · 편집 · 컬러">캠페인 필름 보기 <span class="mono">0:56</span></button>
+        <button class="btn btn--solid" id="mailBtn" type="button" data-mail="rlarlgus221@gmail.com">이메일 주소 복사</button>
+        <button class="btn" type="button" data-video="https://youtu.be/zJPgb82W4Us" data-title="ALLRIGHT, 박재훈" data-credit="촬영(올림피아 단독, 올라잇짐 공동) · 스토리 · 편집 · 후반 작업"><svg viewBox="0 0 12 14" width="11" height="13" aria-hidden="true"><path d="M0 0v14l12-7z" fill="currentColor"/></svg>ALLRIGHT 보기 <span class="mono">51:20</span></button>
         <a class="btn" href="#top">맨 위로</a>
       </div>
 
@@ -634,6 +640,6 @@
 
   <div class="toast" id="toast" role="status"></div>
 
-  <script src="script.js?v=20261230" onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="script.js?v=20261231" onerror="document.documentElement.classList.remove('js')"></script>
 </body>
 </html>

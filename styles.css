@@ -720,7 +720,20 @@ body.menu-open .menu-overlay { opacity: 1; visibility: visible; }
 }
 /* 마침표를 Y에 붙인다. 브라우저마다 다른 자간 대신 직접 당긴다 */
 .contact-title .red { display: inline-block; margin-left: -0.26em; }
-.outro-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: clamp(28px, 4vh, 44px); }
+.outro-mail { margin-top: clamp(24px, 3.6vh, 40px); }
+.outro-mail p { font-size: 15px; font-weight: 600; }
+.outro-mail a {
+  display: inline-block;
+  padding: 6px 0;
+  font-size: clamp(22px, 2.5vw, 40px);
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
+}
+.outro-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: clamp(20px, 3vh, 32px); }
 
 /* 문의 폼: 지금은 숨김 */
 .contact-form-wrap { max-width: 720px; margin-top: clamp(44px, 7vh, 84px); }
@@ -1038,6 +1051,12 @@ body.lb-lock { position: fixed; width: 100%; overflow: hidden; }
   .table--stack > div { grid-template-columns: 3.2em minmax(0, 1fr); }
 
   .outro { min-height: min(86vh, 720px); min-height: min(86svh, 720px); }
+  /* 폰에서는 글이 위로 더 올라오므로 어두운 부분도 더 높게 깐다 */
+  .outro-media::after {
+    background:
+      linear-gradient(to bottom, var(--bg) 0, rgba(11, 11, 12, 0) 30%),
+      linear-gradient(to top, var(--bg) 0, rgba(11, 11, 12, 0.74) 58%, rgba(11, 11, 12, 0.3) 86%);
+  }
   .contact-title { font-size: 16vw; font-size: calc(100cqw / 5.36); line-height: 0.92; }
   .contact-title span { display: block; }
   .outro-actions .btn { flex: 1 1 100%; }
