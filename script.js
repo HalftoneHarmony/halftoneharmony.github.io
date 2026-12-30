@@ -1,436 +1,625 @@
 /* ═══════════════════════════════════════════════
-   KIM KIHYUN — portfolio interactions
+   KIM KIHYUN, portfolio interactions
    ═══════════════════════════════════════════════ */
 (function () {
   "use strict";
 
   var prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  var finePointer = window.matchMedia("(pointer: fine)").matches;
+  var finePointer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+  var saveData = !!(navigator.connection && navigator.connection.saveData);
+  /* 움직임 줄이기나 데이터 절약을 켠 사람에게는 영상을 자동으로 틀지 않는다 */
+  var calm = prefersReduced || saveData;
+  var hasIO = "IntersectionObserver" in window;
+  /* 터치 기기에는 재생 표시와 INDEX 사진을 보여 준다 (styles.css의 .touch) */
+  if (!finePointer) document.documentElement.classList.add("touch");
 
-  /* ── 히어로 릴 — 모션 최소화 존중 · 화면 밖에서 정지 ── */
-  var heroVideo = document.querySelector(".hero-video");
-  if (heroVideo) {
-    if (prefersReduced) {
-      heroVideo.removeAttribute("autoplay");
-      heroVideo.pause();
-      /* 다운로드 자체를 차단 — CSS가 릴을 숨기고 그라디언트로 대체 */
-      heroVideo.removeAttribute("src");
-      heroVideo.load();
-    } else if ("IntersectionObserver" in window) {
-      new IntersectionObserver(function (entries) {
-        entries.forEach(function (entry) {
-          if (entry.isIntersecting) {
-            var p = heroVideo.play();
-            if (p && p.catch) p.catch(function () {});
-          } else {
-            heroVideo.pause();
-          }
-        });
-      }, { threshold: 0.05 }).observe(heroVideo);
-    }
+  function each(list, fn) { Array.prototype.forEach.call(list, fn); }
+  function tryPlay(video, onFail) {
+    var p = video.play();
+    if (p && p.catch) p.catch(function () { if (onFail) onFail(); });
   }
+  function lightboxOpen() { return document.body.classList.contains("lb-lock"); }
 
-  /* ── 로드 연출 (폰트 준비 후 히어로 타이틀 등장) ── */
-  var loadedOnce = false;
-  function markLoaded() {
-    if (loadedOnce) return;
-    loadedOnce = true;
-    document.body.classList.add("loaded");
-  }
-  if (document.fonts && document.fonts.ready) {
-    document.fonts.ready.then(markLoaded);
-  }
+  /* ── 첫 화면 글자: 폰트가 준비되면 나타난다 ── */
+  function markLoaded() { document.body.classList.add("loaded"); }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(markLoaded);
   setTimeout(markLoaded, 900);
 
-  /* ── 스크롤 리빌 ── */
+  /* ── 배경 영상 공통 (첫 화면, 마지막 화면)
+        화면에 보일 때만 재생하고, 벗어나거나 작품을 크게 볼 때는 멈춘다 ── */
+  var backdrops = [];
+  var quiet = calm; /* 첫 화면의 멈춤 버튼을 누른 상태: 아래쪽 영상도 저절로 움직이지 않는다 */
+  function syncBackdrops() { backdrops.forEach(function (b) { b.sync(); }); }
+  function makeBackdrop(video, opts) {
+    var state = { visible: false, paused: !!opts.startPaused, ready: false };
+    function setPaused(v) {
+      state.paused = v;
+      if (opts.onChange) opts.onChange(v);
+    }
+    video.addEventListener("playing", function () { video.classList.add("on"); });
+    /* 인터넷이 느려 두 번 끊기면 사진으로 돌아가고 버튼을 재생으로 바꾼다. 다 받은 뒤의 잠깐 멈칫, 시작과 되감기는 뺀다 */
+    var stalls = 0;
+    video.addEventListener("waiting", function () {
+      var b = video.buffered;
+      if (video.currentTime < 0.3 || (b.length && b.end(b.length - 1) > video.duration - 0.5)) return;
+      stalls += 1;
+      if (stalls < 2) return;
+      stalls = 0;
+      video.classList.remove("on");
+      setPaused(true);
+      video.pause();
+    });
+    var api = {
+      state: state,
+      sync: function () {
+        if (state.ready && state.visible && !state.paused && !(opts.follow && quiet) && !lightboxOpen()) {
+          if (!video.getAttribute("src")) video.src = opts.src();
+          tryPlay(video, function () {
+            /* 저전력 모드 등으로 자동 재생이 막히면 사진 상태로 두고 버튼을 재생으로 바꾼다 */
+            if (video.paused && !lightboxOpen() && state.visible) setPaused(true);
+          });
+        } else if (!video.paused) {
+          video.pause();
+        }
+      },
+      reload: function () {
+        if (!video.getAttribute("src")) return;
+        video.classList.remove("on");
+        video.src = opts.src();
+        api.sync();
+      },
+      toggle: function () {
+        setPaused(!state.paused);
+        state.ready = true;
+        api.sync();
+      }
+    };
+    setPaused(state.paused);
+    if (hasIO) {
+      new IntersectionObserver(function (entries) {
+        state.visible = entries[entries.length - 1].isIntersecting;
+        api.sync();
+      }, { threshold: 0.05 }).observe(video.parentNode);
+    } else {
+      state.visible = true;
+    }
+    /* 첫 사진과 글자를 먼저 띄운 뒤에 영상을 받는다 */
+    function ready() { state.ready = true; api.sync(); }
+    if (document.readyState === "complete") ready();
+    else window.addEventListener("load", ready);
+    backdrops.push(api);
+    return api;
+  }
+
+  var heroVideo = document.getElementById("heroVideo");
+  var heroPause = document.getElementById("heroPause");
+  if (heroVideo && heroPause) {
+    var portrait = window.matchMedia("(max-aspect-ratio: 1/1)");
+    var hero = makeBackdrop(heroVideo, {
+      startPaused: calm,
+      src: function () { return heroVideo.getAttribute(portrait.matches ? "data-port" : "data-land"); },
+      onChange: function (paused) {
+        heroPause.classList.toggle("is-paused", paused);
+        heroPause.setAttribute("aria-label", paused ? "배경 영상 재생하기" : "배경 영상 멈추기");
+      }
+    });
+    heroPause.addEventListener("click", function () {
+      hero.toggle();
+      quiet = hero.state.paused;
+      if (quiet) each(document.querySelectorAll(".card-media.playing"), stopPreview);
+      syncBackdrops();
+    });
+    /* 폰을 돌리면 방향에 맞는 영상으로 바꾼다 */
+    var onTurn = function () { hero.reload(); };
+    if (portrait.addEventListener) portrait.addEventListener("change", onTurn);
+    else if (portrait.addListener) portrait.addListener(onTurn);
+  }
+  var outroVideo = document.getElementById("outroVideo");
+  if (outroVideo && !calm) {
+    var narrow = window.matchMedia("(max-width: 440px)"); /* 폰은 가운데만 자른 가벼운 파일 */
+    makeBackdrop(outroVideo, {
+      follow: true,
+      src: function () { return outroVideo.getAttribute(narrow.matches ? "data-src-m" : "data-src"); }
+    });
+  }
+
+  /* ── 스크롤 등장 ── */
   var revealEls = document.querySelectorAll(".rv");
-  if ("IntersectionObserver" in window && !prefersReduced) {
+  if (hasIO && !prefersReduced) {
     var io = new IntersectionObserver(function (entries) {
       var batch = 0;
       entries.forEach(function (entry) {
         if (!entry.isIntersecting) return;
-        entry.target.style.transitionDelay = (batch * 70) + "ms";
+        entry.target.style.transitionDelay = Math.min(batch * 50, 200) + "ms";
         entry.target.classList.add("in");
         io.unobserve(entry.target);
         batch += 1;
       });
-    }, { threshold: 0.12, rootMargin: "0px 0px -6% 0px" });
-    revealEls.forEach(function (el) { io.observe(el); });
+    }, { threshold: 0, rootMargin: "0px 0px -8% 0px" });
+    each(revealEls, function (el) { io.observe(el); });
   } else {
-    revealEls.forEach(function (el) { el.classList.add("in"); });
+    each(revealEls, function (el) { el.classList.add("in"); });
   }
 
-  /* ── NAV 상태 + 스크롤 진행바 ── */
+  /* ── 상단 메뉴 ── */
   var nav = document.getElementById("nav");
-  var progress = document.getElementById("progress");
   function onScroll() {
-    nav.classList.toggle("scrolled", window.scrollY > 32);
-    var h = document.documentElement.scrollHeight - window.innerHeight;
-    progress.style.transform = "scaleX(" + (h > 0 ? window.scrollY / h : 0) + ")";
+    if (!lightboxOpen()) nav.classList.toggle("scrolled", window.scrollY > 32);
   }
   window.addEventListener("scroll", onScroll, { passive: true });
-  window.addEventListener("resize", onScroll, { passive: true });
   onScroll();
 
-  /* ── 현재 섹션 내비 하이라이트 ── */
+  /* 지금 보고 있는 섹션 표시 */
   var navLinks = document.querySelectorAll(".nav-links a");
-  if ("IntersectionObserver" in window && navLinks.length) {
+  if (hasIO && navLinks.length) {
     var sectionMap = {};
-    navLinks.forEach(function (a) {
+    each(navLinks, function (a) {
       var sec = document.getElementById(a.getAttribute("href").slice(1));
       if (sec) sectionMap[sec.id] = a;
     });
     var spy = new IntersectionObserver(function (entries) {
       entries.forEach(function (entry) {
         if (!entry.isIntersecting) return;
-        navLinks.forEach(function (a) { a.classList.remove("active"); });
+        each(navLinks, function (a) {
+          a.classList.remove("active");
+          a.removeAttribute("aria-current");
+        });
         var link = sectionMap[entry.target.id];
-        if (link) link.classList.add("active");
+        if (link) {
+          link.classList.add("active");
+          link.setAttribute("aria-current", "true");
+        }
       });
     }, { rootMargin: "-40% 0px -55% 0px" });
-    Object.keys(sectionMap).forEach(function (id) {
-      spy.observe(document.getElementById(id));
+    Object.keys(sectionMap).concat(["top", "contact"]).forEach(function (id) {
+      var sec = document.getElementById(id);
+      if (sec) spy.observe(sec);
     });
-    /* OUTRO 구간에서는 하이라이트 해제 (내비에 없는 섹션) */
-    var outroSec = document.getElementById("contact");
-    if (outroSec) spy.observe(outroSec);
   }
 
   /* ── 모바일 메뉴 ── */
   var menuBtn = document.getElementById("menuBtn");
   var menuOverlay = document.getElementById("menuOverlay");
-  /* 메뉴 오픈 중 오버레이 뒤 콘텐츠의 키보드 포커스·스크린리더 접근 차단 */
-  var pageRegions = document.querySelectorAll(".hero, .marquee, .section, .footer");
+  var pageRegions = document.querySelectorAll("#main, .footer");
+  function setInert(list, on) {
+    each(list, function (el) {
+      if (on) el.setAttribute("inert", "");
+      else el.removeAttribute("inert");
+    });
+  }
   function setMenu(open) {
     document.body.classList.toggle("menu-open", open);
     menuBtn.textContent = open ? "CLOSE" : "MENU";
     menuBtn.setAttribute("aria-expanded", open ? "true" : "false");
     menuOverlay.setAttribute("aria-hidden", open ? "false" : "true");
-    pageRegions.forEach(function (el) {
-      if (open) el.setAttribute("inert", "");
-      else el.removeAttribute("inert");
-    });
+    /* 메뉴가 열린 동안 뒤 내용은 키보드와 화면 낭독기가 건너뛰고, 뒤 화면도 밀리지 않는다 */
+    setInert(pageRegions, open);
+    document.documentElement.style.overflow = open ? "hidden" : "";
   }
   menuBtn.addEventListener("click", function () {
     setMenu(!document.body.classList.contains("menu-open"));
   });
-  menuOverlay.querySelectorAll("a").forEach(function (a) {
-    a.addEventListener("click", function () { setMenu(false); });
+  each(document.querySelectorAll(".nav-logo, .menu-list a"), function (a) {
+    a.addEventListener("click", function () {
+      if (!document.body.classList.contains("menu-open")) return;
+      /* 긴 페이지를 훑고 지나가지 않고 바로 그 자리로 간다 (지나가는 사진을 받지 않아 데이터도 아낀다) */
+      var root = document.documentElement.style;
+      root.scrollBehavior = "auto";
+      setTimeout(function () { root.scrollBehavior = ""; }, 200);
+      setMenu(false);
+    });
+  });
+  /* 메뉴를 연 채로 화면이 넓어지면 닫는다 */
+  window.addEventListener("resize", function () {
+    if (document.body.classList.contains("menu-open") && !menuBtn.offsetParent) setMenu(false);
   });
 
-  /* ── 카드 호버 프리뷰 재생 ── */
-  var mediaCards = document.querySelectorAll(".card-media");
+  /* ── 카드 미리보기: 마우스는 올리면, 터치는 화면에 보이면 재생 ── */
+  var mediaCards = Array.prototype.filter.call(
+    document.querySelectorAll(".card-media"),
+    function (card) { return card.querySelector("video"); }
+  );
+  var smallScreen = window.matchMedia("(max-width: 680px)").matches;
   function playPreview(card) {
     var v = card.querySelector("video");
-    if (!v) return;
-    card.classList.add("playing");
-    var p = v.play();
-    /* 자동재생 차단(저전력 모드 등) 시 포스터 상태로 복귀 */
-    if (p && p.catch) p.catch(function () { card.classList.remove("playing"); });
+    card.setAttribute("data-want", "1");
+    if (!v.getAttribute("src")) {
+      v.src = (smallScreen && v.getAttribute("data-src-m")) || v.getAttribute("data-src");
+      v.addEventListener("playing", function () {
+        if (card.hasAttribute("data-want")) card.classList.add("playing");
+      });
+    } else if (!v.paused) {
+      card.classList.add("playing");
+    }
+    tryPlay(v, function () { card.classList.remove("playing"); });
   }
   function stopPreview(card) {
     var v = card.querySelector("video");
-    if (!v) return;
+    card.removeAttribute("data-want");
     card.classList.remove("playing");
     v.pause();
   }
-  if (finePointer && !prefersReduced) {
-    mediaCards.forEach(function (card) {
-      card.addEventListener("mouseenter", function () { playPreview(card); });
-      card.addEventListener("mouseleave", function () { stopPreview(card); });
-    });
-  } else if (!prefersReduced) {
-    /* 터치 기기: 화면에 60% 이상 보이면 자동 재생 */
-    var vio = new IntersectionObserver(function (entries) {
-      entries.forEach(function (entry) {
-        if (entry.isIntersecting) playPreview(entry.target);
-        else stopPreview(entry.target);
+  var vio = null;
+  if (!calm) {
+    if (finePointer) {
+      mediaCards.forEach(function (card) {
+        card.addEventListener("mouseenter", function () { playPreview(card); });
+        card.addEventListener("mouseleave", function () { stopPreview(card); });
       });
-    }, { threshold: 0.6 });
-    mediaCards.forEach(function (card) { vio.observe(card); });
+    } else if (hasIO) {
+      vio = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (entry.isIntersecting) { if (!lightboxOpen() && !quiet) playPreview(entry.target); }
+          else stopPreview(entry.target);
+        });
+      }, { threshold: 0.6 });
+      mediaCards.forEach(function (card) { vio.observe(card); });
+    }
   }
 
-  /* ── 라이트박스 ── */
+  /* ── 라이트박스 (영상·사진 크게 보기) ── */
   var lightbox = document.getElementById("lightbox");
   var lbStage = document.getElementById("lbStage");
   var lbCaption = document.getElementById("lbCaption");
+  var lbLink = document.getElementById("lbLink");
   var lbClose = document.getElementById("lbClose");
   var lbPrev = document.getElementById("lbPrev");
   var lbNext = document.getElementById("lbNext");
+  var behind = document.querySelectorAll(".skip-link, .nav, .menu-overlay, #main, .footer");
   var lastFocus = null;
-  var gallery = null; /* {items:[{src,alt,caption}], index} — 이미지 그룹 탐색용 */
-  var lockScrollY = 0; /* lb-lock 시 스크롤 위치 저장 (iOS body 고정 패턴) */
+  var gallery = null; /* {items:[{src,alt,caption}], index} */
+  var lockScrollY = 0;
+  var lockWidth = 0;
+  var openedAt = 0;
 
-  /* HTML 속성·본문 삽입용 이스케이프 (getAttribute가 엔티티를 디코드하므로 재삽입 시 필수) */
+  /* HTML에 넣기 전 특수문자 처리 */
   function esc(s) {
     return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
   }
-
-  function isYouTube(url) {
-    return /(?:youtube\.com|youtu\.be)\//.test(url);
+  function youTubeId(url) {
+    var m = url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/))([\w-]{11})/);
+    return m ? m[1] : null;
   }
-  /* 유튜브는 임베드 대신 링크 패널 (로컬/임베드 제한 환경에서도 항상 동작) */
-  function ytPanel(url, title) {
-    return '<div class="lb-msg lb-yt"><strong>' + esc(title) + "</strong>" +
-      '<p class="lb-url">' + esc(url) + "</p>" +
-      '<div class="lb-actions">' +
-      '<a class="lb-act" href="' + esc(url) + '" target="_blank" rel="noopener">유튜브에서 열기&nbsp;↗</a>' +
-      '<button class="lb-act" type="button" data-copy-url="' + esc(url) + '">링크 복사</button>' +
-      "</div></div>";
+  function vimeoId(url) {
+    var m = url.match(/vimeo\.com\/(?:video\/)?(\d+)/);
+    return m ? m[1] : null;
   }
-  function videoEmbed(url) {
-    var vm = url.match(/vimeo\.com\/(?:video\/)?(\d+)/);
-    if (vm) {
-      return '<iframe src="https://player.vimeo.com/video/' + vm[1] +
-        '?autoplay=1" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen title="video player"></iframe>';
-    }
-    return null;
+  function setCaption(title, credit) {
+    lbCaption.innerHTML = (title ? "<strong>" + esc(title) + "</strong>" : "") +
+      (title && credit ? "<br>" : "") + (credit ? esc(credit) : "");
   }
-  function playSource(src, title) {
-    if (isYouTube(src)) {
-      /* 패널에는 작품명만 — 크레딧은 하단 캡션에 */
-      openLightbox(ytPanel(src, title.split("  ·  ")[0]), title);
-      return;
-    }
-    var embed = videoEmbed(src);
-    openLightbox(
-      embed || '<video src="' + esc(src) + '" controls autoplay playsinline></video>',
-      title
-    );
-    /* 대용량 로컬 mp4 — 첫 프레임까지 스피너, 실패 시 에러 안내 */
-    var v = lbStage.querySelector("video");
-    if (v) {
-      lightbox.classList.add("loading");
-      v.addEventListener("loadeddata", function () {
-        lightbox.classList.remove("loading");
-      }, { once: true });
-      v.addEventListener("error", function () {
-        lightbox.classList.remove("loading");
-        lbStage.innerHTML = '<div class="lb-msg"><strong>재생 오류</strong>' +
-          "<p>영상을 불러오지 못했습니다.<br>네트워크 상태를 확인한 뒤 다시 시도해 주세요.</p></div>";
-      }, { once: true });
-    }
+  function setLink(url) {
+    if (url) { lbLink.href = url; lbLink.hidden = false; }
+    else { lbLink.hidden = true; lbLink.removeAttribute("href"); }
   }
 
-  function openLightbox(html, caption) {
-    /* 뒤에서 돌고 있는 카드 프리뷰 정지 */
-    document.querySelectorAll(".card-media.playing video").forEach(function (v) {
-      v.pause();
-      v.closest(".card-media").classList.remove("playing");
-    });
+  /* 사파리는 버튼을 눌러도 포커스를 주지 않는다. 누른 버튼을 직접 기억했다가 닫을 때 돌아간다 */
+  var opener = null;
+  document.addEventListener("click", function (e) {
+    var film = e.target.closest(".film");
+    opener = e.target.closest("button") || (film && film.querySelector(".card-media"));
+  }, true);
+
+  function openLightbox(html) {
+    if (!lightboxOpen()) {
+      lastFocus = opener || document.activeElement;
+      lockScrollY = window.scrollY;
+      lockWidth = window.innerWidth;
+      openedAt = Date.now();
+      /* 폰의 뒤로 가기가 사이트를 떠나지 않고 이 창만 닫게 한다 */
+      try {
+        history.scrollRestoration = "manual";
+        history.pushState({ viewer: 1 }, "");
+      } catch (err) { /* 파일을 바로 연 상태 등에서는 이 기능만 빠진다 */ }
+    }
+    each(document.querySelectorAll(".card-media.playing"), stopPreview);
     lbStage.innerHTML = html;
-    lbCaption.textContent = caption || "";
     lightbox.classList.add("open");
     lightbox.setAttribute("aria-hidden", "false");
-    /* body 고정 전 스크롤 위치 저장 (재진입 가드) */
-    if (!document.body.classList.contains("lb-lock")) lockScrollY = window.scrollY;
     document.body.classList.add("lb-lock");
     document.body.style.top = -lockScrollY + "px";
-    lastFocus = document.activeElement;
+    setInert(behind, true);
+    syncBackdrops();
     lbClose.focus();
   }
-  function closeLightbox() {
-    lightbox.classList.remove("open");
-    lightbox.classList.remove("has-nav");
-    lightbox.classList.remove("loading");
-    gallery = null;
+  /* 닫으면 영상 내려받기도 멈춘다 (다음 작품이 늦게 뜨지 않게) */
+  function dropVideo() {
+    var v = lbStage.querySelector("video");
+    if (!v) return;
+    v.pause();
+    v.removeAttribute("src");
+    v.load();
+  }
+  function closeLightbox(fromBack) {
+    if (!lightboxOpen()) return;
+    dropVideo();
+    lightbox.classList.remove("open", "has-nav", "loading");
     lightbox.setAttribute("aria-hidden", "true");
+    gallery = null;
+    lbStage.innerHTML = "";
+    setLink(null);
+    setInert(behind, false);
     document.body.classList.remove("lb-lock");
     document.body.style.top = "";
-    /* smooth 스크롤 없이 즉시 원위치 복원 */
-    var se = document.documentElement.style;
-    se.scrollBehavior = "auto";
+    /* 보던 위치로 바로 되돌린다 */
+    var root = document.documentElement.style;
+    root.scrollBehavior = "auto";
     window.scrollTo(0, lockScrollY);
-    se.scrollBehavior = "";
-    lbStage.innerHTML = "";
-    if (lastFocus) lastFocus.focus();
+    /* 창을 연 뒤 폰을 돌렸으면 길이가 달라졌으니 누른 카드를 찾아간다 */
+    if (window.innerWidth !== lockWidth && lastFocus) lastFocus.scrollIntoView({ block: "center" });
+    root.scrollBehavior = "";
+    if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
+    syncBackdrops();
+    /* 화면에 보이는 미리보기를 다시 돌린다 */
+    if (vio) mediaCards.forEach(function (card) { vio.unobserve(card); vio.observe(card); });
+    if (fromBack !== true && history.state && history.state.viewer) history.back();
   }
-  lbClose.addEventListener("click", closeLightbox);
-  lightbox.addEventListener("click", function (e) {
-    if (e.target === lightbox || e.target === lbStage) closeLightbox();
+  window.addEventListener("popstate", function (e) {
+    /* 새로고침이나 '앞으로 가기' 뒤에는 옛 표시가 남아 있을 수 있다. 표시와 상관없이 창이 열려 있으면 닫는다 */
+    if (lightboxOpen()) closeLightbox(true);
+    if (e.state && e.state.viewer) return;
+    /* 브라우저는 이 신호 바로 뒤에 스스로 스크롤을 옮긴다 (크롬은 주소의 #자리로, 사파리는 옛 자리로). 그 일이 끝난 뒤에 자동으로 되돌린다 */
+    setTimeout(function () { if (!lightboxOpen()) history.scrollRestoration = "auto"; }, 0);
   });
-  document.addEventListener("keydown", function (e) {
-    var lbOpen = lightbox.classList.contains("open");
-    if (e.key === "Escape") {
-      if (lbOpen) closeLightbox();
-      if (document.body.classList.contains("menu-open")) setMenu(false);
+
+  function playFrame(src, title) {
+    openLightbox('<iframe src="' + esc(src) + '" title="' + esc(title) + '" ' +
+      'allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" ' +
+      'referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>');
+    lightbox.classList.add("loading");
+    lbStage.querySelector("iframe").addEventListener("load", function () {
+      lightbox.classList.remove("loading");
+    });
+  }
+  function playSource(src, title, credit, start) {
+    lightbox.classList.remove("has-nav", "loading");
+    gallery = null;
+    var yt = youTubeId(src);
+    var vm = vimeoId(src);
+    var sec = parseInt(start, 10) || 0;
+    if (yt) {
+      var watch = "https://youtu.be/" + yt + (sec ? "?t=" + sec : "");
+      if (location.protocol === "file:") {
+        /* 파일을 바로 연 상태에서는 유튜브가 재생을 막는다. 링크로 안내한다 */
+        openLightbox('<div class="lb-msg"><strong>' + esc(title) + "</strong>" +
+          "<p>인터넷 주소로 접속하면 이 화면에서 바로 재생됩니다.</p>" +
+          '<a class="btn btn--solid" href="' + esc(watch) + '" target="_blank" rel="noopener">유튜브에서 보기</a></div>');
+      } else {
+        playFrame("https://www.youtube-nocookie.com/embed/" + yt +
+          "?autoplay=1&rel=0&playsinline=1&hl=ko" + (sec ? "&start=" + sec : ""), title);
+      }
+      setLink(watch);
+    } else if (vm) {
+      playFrame("https://player.vimeo.com/video/" + vm + "?autoplay=1", title);
+      setLink(null);
+    } else {
+      openLightbox('<video src="' + esc(src) + '" controls autoplay playsinline></video>');
+      setLink(null);
+      var v = lbStage.querySelector("video");
+      lightbox.classList.add("loading");
+      v.addEventListener("loadeddata", function () { lightbox.classList.remove("loading"); }, { once: true });
+      v.addEventListener("error", function () {
+        lightbox.classList.remove("loading");
+        lbStage.innerHTML = '<div class="lb-msg"><strong>영상을 불러오지 못했습니다</strong>' +
+          "<p>인터넷 연결을 확인하고 다시 눌러 주세요.</p></div>";
+      }, { once: true });
+    }
+    setCaption(title, credit);
+  }
+
+  /* 낭독기에 '누르면 창이 열린다'고 알려 준다 */
+  each(document.querySelectorAll("button[data-video], button[data-caption], .card-media"), function (el) {
+    el.setAttribute("aria-haspopup", "dialog");
+  });
+
+  /* 재생: 카드(.film)의 사진·제목, 또는 data-video가 붙은 버튼 */
+  document.addEventListener("click", function (e) {
+    var direct = e.target.closest("button[data-video]");
+    var part = e.target.closest(".card-media, .film-title");
+    var el = direct || (part && part.closest(".film"));
+    if (!el) return;
+    var src = (el.getAttribute("data-video") || "").trim();
+    var title = el.getAttribute("data-title") || "";
+    if (!src) {
+      openLightbox('<div class="lb-msg"><strong>' + esc(title) + "</strong>" +
+        "<p>아직 영상이 연결되지 않은 작품입니다.</p></div>");
+      setCaption("", "");
+      setLink(null);
       return;
     }
-    if (lbOpen && gallery) {
+    playSource(src, title, el.getAttribute("data-credit") || "", el.getAttribute("data-start"));
+  });
+
+  /* 사진 묶음: data-gallery 이름이 같은 사진끼리 ← → 로 넘긴다 */
+  function showGalleryItem(i) {
+    if (!gallery) return;
+    var n = gallery.items.length;
+    gallery.index = (i + n) % n;
+    var item = gallery.items[gallery.index];
+    /* 큰 사진이 오는 동안 이미 받아 둔 목록 사진을 같은 자리에 깔아 둔다 */
+    lbStage.innerHTML = '<img src="' + esc(item.src) + '" alt="' + esc(item.alt) + '" style="aspect-ratio:' +
+      item.w + "/" + item.h + ";width:min(100%,1920px,calc(var(--lb-h)*" + item.w + "/" + item.h +
+      '));background:url(&quot;' + esc(item.thumb) + '&quot;) center/cover">';
+    lbCaption.textContent = item.caption + " · " + (gallery.index + 1) + " / " + n;
+    var items = gallery.items;
+    var at = gallery.index;
+    lbStage.querySelector("img").addEventListener("load", function () {
+      this.removeAttribute("style"); /* 원래 크기 규칙으로 돌아간다 */
+      /* 큰 사진이 다 온 뒤에 앞뒤 사진을 미리 받아 둔다 */
+      [at + 1, at - 1].forEach(function (j) { new Image().src = items[(j + n) % n].src; });
+    }, { once: true });
+  }
+  document.addEventListener("click", function (e) {
+    var btn = e.target.closest("[data-gallery] button[data-caption]");
+    if (!btn) return;
+    var name = btn.closest("[data-gallery]").getAttribute("data-gallery");
+    var list = Array.prototype.slice.call(
+      document.querySelectorAll('[data-gallery="' + name + '"] button[data-caption]')
+    );
+    var items = list.map(function (b) {
+      var img = b.querySelector("img");
+      return {
+        src: b.getAttribute("data-full") || img.getAttribute("src"),
+        alt: img.getAttribute("alt") || "",
+        caption: b.getAttribute("data-caption") || "",
+        thumb: img.currentSrc || img.src,
+        w: img.getAttribute("width"),
+        h: img.getAttribute("height")
+      };
+    });
+    openLightbox("");
+    setLink(null);
+    gallery = { items: items, index: 0 };
+    lightbox.classList.add("has-nav");
+    showGalleryItem(list.indexOf(btn));
+  });
+  lbPrev.addEventListener("click", function () { if (gallery) showGalleryItem(gallery.index - 1); });
+  lbNext.addEventListener("click", function () { if (gallery) showGalleryItem(gallery.index + 1); });
+
+  /* 터치: 사진을 옆으로 밀어 넘기기 */
+  var touchX = null;
+  var touchY = 0;
+  lbStage.addEventListener("touchstart", function (e) {
+    touchX = gallery && e.touches.length === 1 ? e.touches[0].clientX : null;
+    touchY = e.touches[0].clientY;
+  }, { passive: true });
+  lbStage.addEventListener("touchend", function (e) {
+    if (touchX === null || !gallery) return;
+    var dx = e.changedTouches[0].clientX - touchX;
+    var dy = e.changedTouches[0].clientY - touchY;
+    touchX = null;
+    /* 옆으로 민 손짓만 넘기기로 본다 */
+    if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy)) showGalleryItem(gallery.index + (dx < 0 ? 1 : -1));
+  }, { passive: true });
+
+  lbClose.addEventListener("click", closeLightbox);
+  /* 재생 막대를 끌다가 영상 밖에서 손을 떼면 사파리는 빈 곳을 누른 것으로 본다. 누르기 시작한 곳도 빈 곳일 때만 닫는다 */
+  function isBackdrop(el) { return el === lightbox || el === lbStage; }
+  var pressedOn = null;
+  /* 사파리는 재생 막대를 누른 신호를 도중에 끊으므로, 끝에 true를 넣어 먼저 받는다 */
+  lightbox.addEventListener("mousedown", function (e) { pressedOn = e.target; }, true);
+  lightbox.addEventListener("click", function (e) {
+    /* 작품을 두 번 눌렀을 때 두 번째 누름이 창을 닫지 않게 한다 */
+    if (Date.now() - openedAt < 500) return;
+    if (isBackdrop(e.target) && isBackdrop(pressedOn)) closeLightbox();
+  });
+  document.addEventListener("keydown", function (e) {
+    /* Enter를 길게 눌러도 한 번만 */
+    if (e.repeat && e.key === "Enter" && e.target.closest && e.target.closest("button")) { e.preventDefault(); return; }
+    var open = lightbox.classList.contains("open");
+    if (e.key === "Escape") {
+      if (open) closeLightbox();
+      else if (document.body.classList.contains("menu-open")) { setMenu(false); menuBtn.focus(); }
+      return;
+    }
+    if (!open) return;
+    if (gallery) {
       if (e.key === "ArrowLeft") showGalleryItem(gallery.index - 1);
       if (e.key === "ArrowRight") showGalleryItem(gallery.index + 1);
     }
-    /* 라이트박스 안에서 Tab 순환 (포커스 트랩) */
-    if (lbOpen && e.key === "Tab") {
+    /* 뒤 화면은 inert로 막혀 있어 Tab이 새지 않는다. inert를 모르는 옛 브라우저에서만 직접 가둔다 */
+    if (e.key === "Tab" && !("inert" in document.body)) {
       var focusables = Array.prototype.filter.call(
-        lightbox.querySelectorAll("button, a, video, iframe"),
+        lightbox.querySelectorAll("button, a[href], video, iframe"),
         function (el) { return el.offsetParent !== null; }
       );
       if (!focusables.length) return;
       var first = focusables[0];
       var last = focusables[focusables.length - 1];
-      /* 포커스가 라이트박스 밖이면 안으로 회수 */
-      if (!lightbox.contains(document.activeElement)) {
-        e.preventDefault();
-        (e.shiftKey ? last : first).focus();
-        return;
-      }
-      if (e.shiftKey && document.activeElement === first) {
+      var inside = lightbox.contains(document.activeElement);
+      if (e.shiftKey && (!inside || document.activeElement === first)) {
         e.preventDefault();
         last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
+      } else if (!e.shiftKey && (!inside || document.activeElement === last)) {
         e.preventDefault();
         first.focus();
       }
     }
   });
 
-  /* 필름 카드 → 라이트박스 */
-  document.querySelectorAll(".film").forEach(function (film) {
-    var btn = film.querySelector(".card-media");
-    btn.addEventListener("click", function () {
-      var src = (film.getAttribute("data-video") || "").trim();
-      var title = film.getAttribute("data-title") || "";
-      var credit = film.getAttribute("data-credit");
-      if (credit) title += "  ·  " + credit;
-      if (!src) {
-        openLightbox(
-          '<div class="lb-msg"><strong>' + esc(title) + "</strong>" +
-          "<p>이 작품은 아직 온라인 링크가 연결되지 않았습니다.<br>" +
-          "유튜브/비메오에 업로드한 뒤 <code>index.html</code>의 해당 카드<br>" +
-          "<code>data-video</code> 속성에 링크를 넣으면 이곳에서 재생됩니다.</p></div>",
-          title
-        );
-        return;
-      }
-      playSource(src, title);
+  /* ── 다큐 스틸 띠: 좌우 버튼 ── */
+  var track = document.getElementById("stripTrack");
+  var stripPrev = document.getElementById("stripPrev");
+  var stripNext = document.getElementById("stripNext");
+  if (track && stripPrev && stripNext) {
+    var goal = null;
+    var goalTimer = null;
+    /* disabled로 끄면 끝에 닿는 순간 키보드 포커스가 사라져서 aria-disabled를 쓴다 */
+    var syncStrip = function () {
+      stripPrev.setAttribute("aria-disabled", track.scrollLeft < 8 ? "true" : "false");
+      stripNext.setAttribute("aria-disabled", track.scrollLeft > track.scrollWidth - track.clientWidth - 8 ? "true" : "false");
+    };
+    /* 빨리 여러 번 눌러도 누른 만큼 간다 */
+    var moveStrip = function (dir) {
+      var max = track.scrollWidth - track.clientWidth;
+      goal = Math.max(0, Math.min(max, (goal === null ? track.scrollLeft : goal) + dir * track.clientWidth * 0.8));
+      track.scrollTo({ left: goal, behavior: prefersReduced ? "auto" : "smooth" });
+      clearTimeout(goalTimer);
+      goalTimer = setTimeout(function () { goal = null; }, 600);
+    };
+    stripPrev.addEventListener("click", function () { moveStrip(-1); });
+    stripNext.addEventListener("click", function () { moveStrip(1); });
+    track.addEventListener("scroll", syncStrip, { passive: true });
+    window.addEventListener("resize", syncStrip);
+    /* 키보드로 간 사진이 반쯤 가려져 있으면 다 보이게 민다 */
+    track.addEventListener("keyup", function (e) {
+      var item = e.key === "Tab" && e.target.closest(".dstill");
+      if (!item) return;
+      var a = item.getBoundingClientRect();
+      var t = track.getBoundingClientRect();
+      if (a.left < t.left || a.right > Math.min(t.right, window.innerWidth)) track.scrollLeft += a.left - t.left - 4;
     });
-  });
+    syncStrip();
+  }
 
-  /* 유튜브 링크 복사 버튼 (라이트박스 안) */
-  lbStage.addEventListener("click", function (e) {
-    var copyBtn = e.target.closest("[data-copy-url]");
-    if (!copyBtn) return;
-    var url = copyBtn.getAttribute("data-copy-url");
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(url).then(function () {
-        showToast("링크가 복사되었습니다");
-      }, function () {
-        showToast(url);
-      });
-    } else {
-      showToast(url);
-    }
-  });
-
-  /* 스틸·다큐 스틸 → 라이트박스 (그룹 내 ← → 탐색) */
-  function showGalleryItem(i) {
-    if (!gallery) return;
-    var n = gallery.items.length;
-    gallery.index = (i + n) % n;
-    var item = gallery.items[gallery.index];
-    lbStage.innerHTML = '<img src="' + esc(item.src) + '" alt="' + esc(item.alt) + '">';
-    lbCaption.textContent = item.caption + "  —  " + (gallery.index + 1) + "/" + n;
-    /* 인접 이미지 미리 불러오기 (랩어라운드 대비) */
-    [gallery.index + 1, gallery.index - 1].forEach(function (j) {
-      var pre = new Image();
-      pre.src = gallery.items[(j + n) % n].src;
+  /* ── 사진 더 보기 ── */
+  var stillsMore = document.getElementById("stillsMore");
+  var stillsRest = document.getElementById("stillsRest");
+  if (stillsMore && stillsRest) {
+    stillsMore.addEventListener("click", function () {
+      stillsRest.classList.add("open");
+      stillsMore.setAttribute("aria-expanded", "true");
+      stillsMore.parentNode.hidden = true;
+      var firstNew = stillsRest.querySelector("button");
+      if (firstNew) firstNew.focus({ preventScroll: true });
     });
   }
-  function bindGallery(selector) {
-    var list = Array.prototype.slice.call(document.querySelectorAll(selector));
-    list.forEach(function (el, idx) {
-      el.addEventListener("click", function () {
-        var items = list.map(function (b) {
-          var img = b.querySelector("img");
-          return {
-            src: img.getAttribute("src"),
-            alt: img.getAttribute("alt") || "",
-            caption: b.getAttribute("data-caption") || ""
-          };
-        });
-        gallery = { items: items, index: idx };
-        openLightbox("", "");
-        lightbox.classList.add("has-nav");
-        showGalleryItem(idx);
-      });
-    });
-  }
-  bindGallery(".still");
-  bindGallery(".dstill");
-  lbPrev.addEventListener("click", function () {
-    if (gallery) showGalleryItem(gallery.index - 1);
-  });
-  lbNext.addEventListener("click", function () {
-    if (gallery) showGalleryItem(gallery.index + 1);
-  });
 
-  /* 인덱스 행 → 라이트박스 재생 + 호버 썸네일 */
+  /* ── INDEX: 마우스를 올리면 썸네일 ── */
   var idxThumb = document.getElementById("idxThumb");
-  var idxImg = idxThumb ? idxThumb.querySelector("img") : null;
-  document.querySelectorAll(".idx-btn").forEach(function (btn) {
-    btn.addEventListener("click", function () {
-      var src = (btn.getAttribute("data-video") || "").trim();
-      var title = btn.getAttribute("data-title") || "";
-      var credit = btn.getAttribute("data-credit");
-      if (credit) title += "  ·  " + credit;
-      if (!src) return;
-      playSource(src, title);
-    });
-    if (finePointer && !prefersReduced && idxImg) {
-      btn.addEventListener("mouseenter", function () {
+  if (finePointer && idxThumb) {
+    var idxImg = idxThumb.querySelector("img");
+    var placeThumb = function (e) {
+      var x = Math.min(e.clientX + 28, window.innerWidth - 430);
+      var y = Math.max(e.clientY - 24, 260);
+      idxThumb.style.transform = "translate(" + x + "px," + y + "px) translate(0,-100%)";
+    };
+    each(document.querySelectorAll(".idx-btn"), function (btn) {
+      btn.addEventListener("mouseenter", function (e) {
         var t = btn.getAttribute("data-thumb");
         if (!t) return;
         idxImg.src = t;
+        placeThumb(e);
         idxThumb.classList.add("on");
       });
-      btn.addEventListener("mouseleave", function () {
-        idxThumb.classList.remove("on");
-      });
-    }
-  });
-  if (finePointer && !prefersReduced && idxThumb) {
-    document.addEventListener("mousemove", function (e) {
-      if (!idxThumb.classList.contains("on")) return;
-      var x = Math.min(e.clientX + 28, window.innerWidth - 420);
-      idxThumb.style.transform =
-        "translate(" + x + "px," + (e.clientY - 24) + "px) translate(0,-100%)";
+      btn.addEventListener("mousemove", placeThumb);
+      btn.addEventListener("mouseleave", function () { idxThumb.classList.remove("on"); });
+      btn.addEventListener("click", function () { idxThumb.classList.remove("on"); });
     });
   }
 
-  /* ── 커서 ── */
-  if (finePointer && !prefersReduced) {
-    var cursor = document.getElementById("cursor");
-    var cursorLabel = document.getElementById("cursorLabel");
-    var cx = -100, cy = -100, tx = -100, ty = -100;
-    var cursorSeen = false;
-    document.addEventListener("mousemove", function (e) {
-      tx = e.clientX;
-      ty = e.clientY;
-      if (!cursorSeen) {
-        cursorSeen = true;
-        cx = tx; cy = ty;
-        cursor.style.opacity = "1";
-      }
-    });
-    (function loop() {
-      cx += (tx - cx) * 0.16;
-      cy += (ty - cy) * 0.16;
-      cursor.style.transform = "translate(" + cx + "px," + cy + "px) translate(-50%,-50%)";
-      requestAnimationFrame(loop);
-    })();
-    document.addEventListener("mouseover", function (e) {
-      var target = e.target.closest("[data-cursor]");
-      if (target) {
-        cursorLabel.textContent = target.getAttribute("data-cursor");
-        cursor.classList.add("on");
-      } else {
-        cursor.classList.remove("on");
-      }
+  if (!finePointer) {
+    each(document.querySelectorAll(".idx-btn[data-thumb]"), function (btn) {
+      var pic = document.createElement("img");
+      pic.className = "idx-pic";
+      pic.alt = "";
+      pic.loading = "lazy";
+      pic.src = btn.getAttribute("data-thumb");
+      btn.insertBefore(pic, btn.firstChild);
     });
   }
 
-  /* ── 이메일 복사 ── */
+  /* ── 이메일 복사 버튼 (id="mailBtn" data-mail="주소") ── */
   var mailBtn = document.getElementById("mailBtn");
   var toast = document.getElementById("toast");
   var toastTimer = null;
@@ -443,17 +632,24 @@
   if (mailBtn) {
     mailBtn.addEventListener("click", function () {
       var mail = mailBtn.getAttribute("data-mail");
+      var fallback = function () { window.location.href = "mailto:" + mail; };
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(mail).then(function () {
-          showToast("이메일이 복사되었습니다 — " + mail.toUpperCase());
-        }, function () {
-          window.location.href = "mailto:" + mail;
-        });
+          showToast("이메일이 복사되었습니다");
+        }, fallback);
       } else {
-        window.location.href = "mailto:" + mail;
+        fallback();
       }
     });
   }
+
+  /* 다른 사이트에 갔다가 뒤로 돌아오면 사파리는 배경 영상을 멈춘 채 둔다. 한 번 껐다 켠다 */
+  window.addEventListener("pageshow", function (e) {
+    if (!e.persisted) return;
+    each(document.querySelectorAll("#main video"), function (v) {
+      if (!v.paused) { v.pause(); tryPlay(v); }
+    });
+  });
 
   /* ── 연도 ── */
   document.getElementById("year").textContent = new Date().getFullYear();
