@@ -34,7 +34,7 @@
   <script>if (location.protocol !== "file:") document.head.appendChild(Object.assign(document.createElement("link"), { rel: "preload", as: "font", type: "font/woff2", crossOrigin: "", href: "assets/fonts/archivo.woff2" }));</script>
   <link rel="stylesheet" href="assets/fonts/fonts.css">
   <!-- ✏️ EDIT: styles.css나 script.js를 고치면 ?v= 숫자도 그날 날짜로 바꾼다 (방문자에게 예전 파일이 남지 않게) -->
-  <link rel="stylesheet" href="styles.css?v=20261231">
+  <link rel="stylesheet" href="styles.css?v=20270101">
   <!-- 스크립트가 켜진 환경에서만 등장 효과를 쓴다 (꺼져 있으면 모든 내용이 그대로 보인다) -->
   <script>document.documentElement.classList.add("js");</script>
 </head>
@@ -153,10 +153,10 @@
     <article class="feature film rv" data-video="https://youtu.be/zJPgb82W4Us" data-title="ALLRIGHT, 박재훈" data-credit="촬영(올림피아 단독, 올라잇짐 공동) · 스토리 · 편집 · 후반 작업">
       <button class="card-media feature-media" type="button" aria-label="다큐멘터리 ALLRIGHT 본편 재생, 51분 20초">
         <picture>
-          <source media="(max-width: 680px)" srcset="assets/posters/allright_m.jpg" width="1080" height="1350">
-          <img src="assets/posters/allright.jpg" width="2560" height="1440" alt="올림피아 2026 무대에서 두 팔을 벌리고 런지 포즈를 잡은 박재훈의 뒷모습" loading="lazy">
+          <source media="(max-width: 680px)" srcset="assets/posters/allright_m.jpg?v=2" width="1080" height="1350">
+          <img src="assets/posters/allright.jpg?v=2" width="2560" height="1440" alt="OLYMPIA 저지를 입고 이를 악문 채 로우 머신을 당기는 박재훈, 라스베이거스 뉴텍짐" loading="lazy">
         </picture>
-        <video data-src="assets/previews/allright_p.mp4" data-src-m="assets/previews/allright_pm.mp4" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video>
+        <video data-src="assets/previews/allright_p.mp4?v=2" data-src-m="assets/previews/allright_pm.mp4?v=2" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video>
       </button>
 
       <div class="feature-body">
@@ -193,9 +193,9 @@
 
       <div class="mosaic" data-gallery="allright">
         <button class="shot" type="button" data-caption="ALLRIGHT, 라스베이거스 뉴텍짐"><img src="assets/docstills/a02.jpg" width="1920" height="1080" alt="후드를 쓰고 케이블을 당기는 박재훈, 어두운 체육관" loading="lazy"></button>
-        <button class="shot" type="button" data-caption="ALLRIGHT, 라스베이거스 포징룸"><img src="assets/docstills/a03.jpg" width="1920" height="1080" alt="거울로 둘러싸인 포징룸에서 등 근육 포즈를 잡은 박재훈" loading="lazy"></button>
+        <button class="shot" type="button" data-caption="ALLRIGHT, 라스베이거스 뉴텍짐"><img src="assets/docstills/a06.jpg" width="1920" height="1080" alt="검은 헤드밴드를 하고 한 팔씩 머신을 당기며 버티는 박재훈" loading="lazy"></button>
         <button class="shot" type="button" data-caption="ALLRIGHT, 올라잇짐"><img src="assets/docstills/a01.jpg" width="1920" height="1080" alt="24번 저지를 입고 바벨을 어깨에 멘 박재훈의 뒷모습" loading="lazy"></button>
-        <button class="shot" type="button" data-caption="ALLRIGHT, 올림피아 무대에 선 선수들"><img src="assets/docstills/a04.jpg" width="1920" height="1080" alt="올림피아 무대 위에 나란히 선 클래식 피지크 선수들" loading="lazy"></button>
+        <button class="shot" type="button" data-caption="ALLRIGHT, NIALL DARWEN 인터뷰"><img src="assets/docstills/a07.jpg" width="1920" height="1080" alt="검은 비니와 안경을 쓰고 인터뷰하는 NIALL DARWEN, 왼쪽에 이름 자막" loading="lazy"></button>
         <button class="shot" type="button" data-caption="ALLRIGHT, 박재훈 인터뷰"><img src="assets/docstills/a05.jpg" width="1920" height="1080" alt="가죽 소파에 두 손을 모으고 앉은 박재훈" loading="lazy"></button>
       </div>
     </article>
@@ -515,7 +515,7 @@
     <header class="sec-head rv">
       <span class="sec-num mono">04</span>
       <h2 class="sec-title" id="about-h">ABOUT</h2>
-      <p class="sec-note">김기현, 필름메이커</p>
+      <p class="sec-note">김기현, 서울</p>
     </header>
 
     <div class="about">
@@ -527,9 +527,10 @@
 
       <div class="about-body rv">
         <!-- ✏️ EDIT: 소개 문구 -->
-        <p class="about-lead">스포츠가 가진 무게를 그대로 화면에 옮깁니다.</p>
-        <p>독학으로 영상을 시작해 2024년 9월 Fadein&nbsp;Studio에 합류했고, 그때부터 세&nbsp;해 연속 미스터 올림피아 현장을 오가며 선수들의 다큐멘터리와 브랜드 캠페인을 만들었습니다. 지금은 스튜디오에서 독립해 제 이름으로 작업하고 있습니다.</p>
-        <p>그동안 만든 다큐멘터리 4편은 유튜브에서 합쳐 35만&nbsp;회 넘게 재생됐고, 프리덤&nbsp;애슬레틱, 제로투히어로, 본투윈 같은 스포츠 브랜드와는 캠페인과 제품 필름을 함께 만들어 왔습니다. 처음 이야기를 나눈 제가 현장에서 직접 카메라를 잡고 편집과 컬러까지 마무리하기 때문에, 미팅에서 정한 방향이 완성본까지 그대로 이어집니다.</p>
+        <p class="about-lead">기획부터 컬러까지 직접&nbsp;완성하는 런앤건&nbsp;비디오그래퍼입니다.</p>
+        <p>독학으로 영상을 시작해 2024년 9월 Fadein&nbsp;Studio에 합류했고, 이후 세&nbsp;해 연속 미스터 올림피아 현장에서 선수들의 훈련과 무대를 다큐멘터리로 담아 왔습니다. 다시 찍을 수 없는 순간이 이어지는 현장이라, 적은 인원으로 빠르게 판단하고 움직이는 런앤건 촬영이 자연스럽게 몸에 익었습니다.</p>
+        <p>대규모 촬영에는 역할마다 깊이 파고든 전문가가 필요하지만, 브랜드 안에서 꾸준히 영상을 만들어 가는 일에는 전체를 볼 줄 아는 사람이 필요합니다. 저는 기획과 연출부터 촬영, 편집, 컬러까지 한 흐름으로 다루기 때문에, 작은 규모로도 완성도를 지키면서 인하우스&nbsp;팀처럼 브랜드 가까이에서 일할 수 있습니다.</p>
+        <p>프리덤&nbsp;애슬레틱, 제로투히어로, 본투윈 등 스포츠 브랜드와 작업하며 세로형 숏폼과 캠페인 필름, 51분 분량의 다큐멘터리까지 형식을 가리지 않고 만들어 왔습니다.</p>
       </div>
     </div>
 
@@ -550,7 +551,8 @@
       <div class="rv">
         <h3 class="about-label">작업 정보</h3>
         <dl class="table table--stack">
-          <div><dt>역할</dt><dd>연출, 촬영, 편집, 컬러</dd></div>
+          <div><dt>역할</dt><dd>기획, 연출, 촬영, 편집, 컬러</dd></div>
+          <div><dt>형식</dt><dd>다큐멘터리, 브랜드 캠페인, 제품 필름, 세로형 숏폼, 인터뷰, 이벤트 영상</dd></div>
           <div><dt>현장</dt><dd>미스터 올림피아 2024&nbsp;·&nbsp;2025&nbsp;·&nbsp;2026<br>EVLS 프라하 프로 2025</dd></div>
           <div><dt>브랜드</dt><dd>프리덤 애슬레틱, 제로투히어로, 본투윈, BRN, 무브리스트, 몬스터짐, 파크&nbsp;하얏트&nbsp;부산(본투윈&nbsp;협업)</dd></div>
           <div><dt>경력</dt><dd>Fadein Studio, 2024년 9월 합류<br>현재 독립 활동</dd></div>
@@ -640,6 +642,6 @@
 
   <div class="toast" id="toast" role="status"></div>
 
-  <script src="script.js?v=20261231" onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="script.js?v=20270101" onerror="document.documentElement.classList.remove('js')"></script>
 </body>
 </html>

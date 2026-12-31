@@ -410,7 +410,7 @@ body.menu-open .menu-overlay { opacity: 1; visibility: visible; }
 /* ── 대표 다큐 ALLRIGHT ───────────────────── */
 /* 사진 위쪽의 검은 띠를 빼고 무대만 보이게 자른다. 미리보기 영상은 이 비율로 이미 잘라 둔 파일 */
 .feature-media { aspect-ratio: 15 / 7; }
-.feature-media img { object-position: 50% 82%; }
+.feature-media img { object-position: 50% 11%; }
 .feature-body {
   display: grid;
   grid-template-columns: repeat(12, 1fr);
